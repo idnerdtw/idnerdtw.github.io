@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IDNerd 醫療工作桌面</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        body { font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif; }
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: 48px repeat(7, 1fr);
+            gap: 4px;
+        }
+        .week-header { background-color: #f8fafc; }
+        .day-cell {
+            aspect-ratio: 1/1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            transition: all 0.2s;
+        }
+        .today {
+            background-color: #3b82f6;
+            color: white;
+            border-radius: 9999px;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-200 min-h-screen">
+    <div class="max-w-7xl mx-auto p-8">
+        <!-- 標題列 -->
+        <div class="flex items-center justify-between mb-10">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center text-3xl">🩺</div>
+                <div>
+                    <h1 class="text-4xl font-bold tracking-tight">IDNerd 醫療工作桌面</h1>
+                    <p class="text-slate-400 text-lg">月曆 • 藥物天數 • 快速工具</p>
+                </div>
+            </div>
+            <div id="current-datetime" class="text-right font-medium"></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- 月曆（左側最大區塊） -->
+            <div class="lg:col-span-7 bg-slate-900 rounded-3xl p-8 shadow-2xl">
+                <div class="flex items-center justify-between mb-6">
+                    <button onclick="prevMonth()" 
+                            class="px-6 py-3 bg-slate-800 hover:bg-slate-700 rounded-2xl flex items-center gap-2 transition-colors">
+                        ← 上個月
+                    </button>
+                    <div id="month-title" class="text-3xl font-semibold"></div>
+                    <button onclick="nextMonth()" 
+                            class="px-6 py-3 bg-slate-800 hover:bg-slate-700 rounded-2xl flex items-center gap-2 transition-colors">
+                        下個月 →
+                    </button>
+                </div>
+
+                <!-- 星期標題 -->
+                <div class="grid grid-cols-8 text-xs text-slate-400 mb-2 font-medium">
+                    <div class="text-center">週數</div>
+                    <div class="text-center text-red-400">日</div>
+                    <div class="text-center">一</div>
+                    <div class="text-center">二</div>
+                    <div class="text-center">三</div>
+                    <div class="text-center">四</div>
+                    <div class="text-center">五</div>
+                    <div class="text-center text-red-400">六</div>
+                </div>
+
+                <!-- 月曆格線 -->
+                <div id="calendar-grid" class="calendar-grid text-center text-lg"></div>
+            </div>
+
+            <!-- 右側區塊 -->
+            <div class="lg:col-span-5 flex flex-col gap-6">
+
+                <!-- 天數計算機 -->
+                <div class="bg-slate-900 rounded-3xl p-8 shadow-2xl flex-1">
+                    <h2 class="text-2xl font-semibold mb-6 flex items-center gap-3">
+                        💊 藥物使用天數計算機
+                    </h2>
+                    
+                    <div class="space-y-8">
+                        <!-- 日期區間計算 -->
+                        <div>
+                            <div class="text-slate-400 text-sm mb-3">開始日期 → 結束日期（含頭含尾）</div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs text-slate-400 mb-1">開始日期</label>
+                                    <input type="date" id="start-date" 
+                                           class="w-full bg-slate-800 border border-slate-700 rounded-2xl px-5 py-4 text-lg focus:outline-none focus:border-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-slate-400 mb-1">結束日期</label>
+                                    <input type="date" id="end-date" 
+                                           class="w-full bg-slate-800 border border-slate-700 rounded-2xl px-5 py-4 text-lg focus:outline-none focus:border-blue-500">
+                                </div>
+                            </div>
+                            <button onclick="calculateDateDiff()" 
+                                    class="mt-6 w-full bg-emerald-600 hover:bg-emerald-500 py-4 rounded-2xl font-semibold text-lg transition-colors">
+                                計算使用天數
+                            </button>
+                            <div id="date-diff-result" class="mt-6 text-center text-4xl font-bold min-h-[3rem]"></div>
+                        </div>
+
+                        <div class="border-t border-slate-700 pt-8">
+                            <!-- 加天數計算 -->
+                            <div class="text-slate-400 text-sm mb-3">開始日期 + 使用天數 = 結束日期</div>
+                            <div class="flex gap-3">
+                                <input type="date" id="add-start" 
+                                       class="flex-1 bg-slate-800 border border-slate-700 rounded-2xl px-5 py-4 text-lg">
+                                <input type="number" id="add-days" value="7" min="1" 
+                                       class="w-28 bg-slate-800 border border-slate-700 rounded-2xl px-5 py-4 text-center text-lg">
+                                <button onclick="addDaysToDate()" 
+                                        class="px-8 bg-blue-600 hover:bg-blue-500 rounded-2xl font-semibold text-lg whitespace-nowrap transition-colors">
+                                    計算
+                                </button>
+                            </div>
+                            <div id="add-days-result" class="mt-6 text-center text-3xl font-bold min-h-[2.5rem]"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 快速工具連結 -->
+                <div class="bg-slate-900 rounded-3xl p-8 shadow-2xl">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-2xl font-semibold">🚀 快速工具</h2>
+                        <button onclick="showAddLinkModal()" 
+                                class="px-5 py-2 bg-slate-800 hover:bg-slate-700 rounded-2xl text-sm font-medium flex items-center gap-2">
+                            <span class="text-xl leading-none">+</span> 新增連結
+                        </button>
+                    </div>
+                    
+                    <div id="quick-links" class="grid grid-cols-1 gap-3"></div>
+                    
+                    <p class="text-xs text-slate-500 mt-8 text-center">💡 連結已儲存在瀏覽器（localStorage），重開機仍保留。你可以隨時新增、刪除、修改。</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新增連結 Modal -->
+    <div id="add-link-modal" onclick="if(event.target.id === 'add-link-modal') hideAddLinkModal()" 
+         class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+        <div onclick="event.stopImmediatePropagation()" 
+             class="bg-slate-900 rounded-3xl p-8 w-full max-w-md">
+            <h3 class="text-2xl font-semibold mb-6">新增快速工具連結</h3>
+            
+            <div class="space-y-6">
+                <div>
+                    <label class="block text-sm text-slate-400 mb-2">工具名稱</label>
+                    <input id="modal-name" type="text" placeholder="例如：藥物劑量計算" 
+                           class="w-full bg-slate-800 border border-slate-700 rounded-2xl px-6 py-4 text-lg">
+                </div>
+                <div>
+                    <label class="block text-sm text-slate-400 mb-2">網址</label>
+                    <input id="modal-url" type="url" placeholder="https://..." 
+                           class="w-full bg-slate-800 border border-slate-700 rounded-2xl px-6 py-4 text-lg">
+                </div>
+                
+                <div class="flex gap-4">
+                    <button onclick="hideAddLinkModal()" 
+                            class="flex-1 py-4 rounded-2xl border border-slate-700 hover:bg-slate-800 text-slate-400 font-medium">
+                        取消
+                    </button>
+                    <button onclick="addNewLink()" 
+                            class="flex-1 py-4 bg-blue-600 hover:bg-blue-500 rounded-2xl font-semibold">
+                        加入工具
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== 快速工具連結（localStorage） ====================
+        let quickLinks = [
+            { id: 1, name: "Google AI", url: "https://google.com/ai" },
+            { id: 2, name: "Polymyxin B Calculator", url: "https://idnerdtw.github.io/Bobimixyn/" },
+            { id: 3, name: "Taiwan ASCVD Risk Calculator", url: "https://idnerdtw.github.io/taiwan-ascvd-risk-calculator/" }
+        ];
+
+        function loadLinks() {
+            const saved = localStorage.getItem('quickLinks');
+            if (saved) quickLinks = JSON.parse(saved);
+        }
+
+        function saveLinks() {
+            localStorage.setItem('quickLinks', JSON.stringify(quickLinks));
+        }
+
+        function renderQuickLinks() {
+            const container = document.getElementById('quick-links');
+            container.innerHTML = quickLinks.map(link => `
+                <a href="${link.url}" target="_blank" 
+                   class="group flex items-center justify-between bg-slate-800 hover:bg-slate-700 px-6 py-5 rounded-2xl transition-all">
+                    <div class="font-medium text-lg">${link.name}</div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-emerald-400 text-sm opacity-0 group-hover:opacity-100 transition-opacity">開啟</span>
+                        <button onclick="event.preventDefault(); deleteLink(${link.id});" 
+                                class="text-red-400 hover:text-red-500 text-2xl leading-none">×</button>
+                    </div>
+                </a>
+            `).join('');
+        }
+
+        function deleteLink(id) {
+            quickLinks = quickLinks.filter(l => l.id !== id);
+            saveLinks();
+            renderQuickLinks();
+        }
+
+        function showAddLinkModal() {
+            document.getElementById('add-link-modal').classList.remove('hidden');
+            document.getElementById('modal-name').focus();
+        }
+
+        function hideAddLinkModal() {
+            document.getElementById('add-link-modal').classList.add('hidden');
+            document.getElementById('modal-name').value = '';
+            document.getElementById('modal-url').value = '';
+        }
+
+        function addNewLink() {
+            const name = document.getElementById('modal-name').value.trim();
+            const url = document.getElementById('modal-url').value.trim();
+            if (!name || !url) {
+                alert('請填寫名稱與網址');
+                return;
+            }
+            const newId = Math.max(0, ...quickLinks.map(l => l.id)) + 1;
+            quickLinks.push({ id: newId, name, url });
+            saveLinks();
+            renderQuickLinks();
+            hideAddLinkModal();
+        }
+
+        // ==================== 月曆 ====================
+        let currentDate = new Date();
+
+        function getISOWeek(date) {
+            const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+            d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+            const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+            return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+        }
+
+        function renderCalendar() {
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            const today = new Date();
+            
+            document.getElementById('month-title').innerHTML = 
+                `${year} 年 <span class="text-blue-400">${month + 1}</span> 月`;
+
+            const firstDay = new Date(year, month, 1).getDay(); // 0 = Sunday
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            
+            let html = '';
+
+            // 空白格（補齊第一週）
+            for (let i = 0; i < firstDay; i++) {
+                html += `<div></div><div></div>`;
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateObj = new Date(year, month, day);
+                const weekNum = getISOWeek(dateObj);
+                const isToday = (today.getFullYear() === year && 
+                               today.getMonth() === month && 
+                               today.getDate() === day);
+
+                html += `
+                    <div class="flex flex-col items-center">
+                        <div class="text-[10px] text-slate-400 w-full text-center">${weekNum}</div>
+                        <div class="day-cell ${isToday ? 'today' : 'hover:bg-slate-700'}">
+                            ${day}
+                        </div>
+                    </div>`;
+            }
+
+            document.getElementById('calendar-grid').innerHTML = html;
+        }
+
+        function prevMonth() {
+            currentDate.setMonth(currentDate.getMonth() - 1);
+            renderCalendar();
+        }
+
+        function nextMonth() {
+            currentDate.setMonth(currentDate.getMonth() + 1);
+            renderCalendar();
+        }
+
+        // ==================== 天數計算機 ====================
+        function calculateDateDiff() {
+            const start = document.getElementById('start-date').value;
+            const end = document.getElementById('end-date').value;
+            const resultEl = document.getElementById('date-diff-result');
+            
+            if (!start || !end) {
+                resultEl.innerHTML = `<span class="text-red-400 text-xl">請選擇兩個日期</span>`;
+                return;
+            }
+            
+            const diffTime = Math.abs(new Date(end) - new Date(start));
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1; // 含頭含尾
+            
+            resultEl.innerHTML = `
+                <span class="text-emerald-400">共</span> 
+                <span class="text-6xl font-bold text-emerald-400">${diffDays}</span> 
+                <span class="text-emerald-400">天</span>
+            `;
+        }
+
+        function addDaysToDate() {
+            const startStr = document.getElementById('add-start').value;
+            const days = parseInt(document.getElementById('add-days').value);
+            const resultEl = document.getElementById('add-days-result');
+            
+            if (!startStr || isNaN(days)) {
+                resultEl.innerHTML = `<span class="text-red-400">請輸入有效日期與天數</span>`;
+                return;
+            }
+            
+            const start = new Date(startStr);
+            start.setDate(start.getDate() + days - 1); // 含第一天
+            
+            resultEl.innerHTML = `
+                結束日期：<span class="text-blue-400">${start.getFullYear()}/${String(start.getMonth()+1).padStart(2,'0')}/${String(start.getDate()).padStart(2,'0')}</span>
+            `;
+        }
+
+        // ==================== 時鐘 ====================
+        function updateDateTime() {
+            const now = new Date();
+            const options = { 
+                weekday: 'long', 
+                year: 'numeric', 
+                month: 'long', 
+                day: 'numeric' 
+            };
+            const dateStr = now.toLocaleDateString('zh-TW', options);
+            const timeStr = now.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
+            document.getElementById('current-datetime').innerHTML = `
+                ${dateStr}<br>
+                <span class="text-3xl font-mono text-slate-400">${timeStr}</span>
+            `;
+        }
+
+        // ==================== 初始化 ====================
+        function init() {
+            loadLinks();
+            renderQuickLinks();
+            renderCalendar();
+            updateDateTime();
+            setInterval(updateDateTime, 60000);
+
+            // 預設今天日期
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('start-date').value = today;
+            document.getElementById('end-date').value = today;
+            document.getElementById('add-start').value = today;
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
